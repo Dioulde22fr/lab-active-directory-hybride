@@ -25,4 +25,24 @@ Toutes les machines communiquent sur un réseau interne VirtualBox isolé (`lab-
 ```bash
 dig lab.local +short
 dig @192.168.10.10 _ldap._tcp.dc._msdcs.lab.local SRV +short
+### C. Authentification Kerberos et jointure au domaine
+- Installation des paquets d'intégration Active Directory : `krb5-user`, `realmd`, `sssd`, `sssd-tools` et `adcli`.
+- Validation de l'obtention du ticket Kerberos TGT pour l'utilisateur `j.dupont@LAB.LOCAL` (`kinit` / `klist`).
+
+![Obtention d'un ticket Kerberos TGT valide pour j.dupont@LAB.LOCAL depuis Ubuntu1](screenshots/klist-kerberos.png)
+*Figure 1 – Obtention d'un ticket Kerberos TGT valide pour `j.dupont@LAB.LOCAL` depuis `Ubuntu1`*
+
+- Jointure de `Ubuntu1` au domaine `lab.local` via `realmd`, puis vérification de la présence de l'objet ordinateur `UBUNTU1` dans *Utilisateurs et ordinateurs Active Directory* (déplacé dans l'OU `Ordinateurs_Lab`).
+
+```bash
+sudo realm join -v --user=Administrateur lab.local
+## 4. Incidents rencontrés et résolutions (Troubleshooting)
+- **Échec de résolution des dépôts `apt` sur Ubuntu** : la VM était uniquement connectée au réseau interne isolé `lab-net`. *Résolution :* ajout temporaire d'une seconde carte réseau en mode **NAT** dans VirtualBox pour télécharger les paquets sans impacter la configuration IP statique de `enp0s3`.
+- **Erreur `kinit: Password incorrect`** : échec d'authentification Kerberos malgré un dialogue fonctionnel avec le KDC. *Résolution :* vérification de la synchronisation horaire (< 5 min) et contrôle des options de compte dans AD (réinitialisation du mot de passe et décochage de l'option de changement obligatoire à la première ouverture de session).
+- **Erreur `realm: Failed to join the domain`** : l'analyse des journaux (`journalctl REALMD_OPERATION=...`) a révélé `Client 'Administrator@LAB.LOCAL' not found`. *Résolution :* Windows Server étant installé en français, le compte par défaut est **`Administrateur`** et non `Administrator`. Relance réussie avec `--user=Administrateur`.
+
+## 5. Compétences techniques mobilisées
+- **Systèmes & Annuaire** : Windows Server 2025, Active Directory (AD DS, OU, comptes), Linux Ubuntu (administration CLI, permissions `sudo`, PAM).
+- **Réseau & Protocoles** : Plan d'adressage IPv4, DNS (enregistrements SRV), Kerberos, LDAP, Netplan / NetworkManager.
+- **Outils & Méthodologie** : Oracle VirtualBox (réseau interne, NAT, snapshots), `realmd`, `sssd`, `adcli`, diagnostic via `journalctl` et `dig`.
 
