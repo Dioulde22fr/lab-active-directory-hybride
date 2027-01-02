@@ -14,17 +14,18 @@ Toutes les machines communiquent sur un réseau interne VirtualBox isolé (`lab-
 ## 3. Mise en œuvre étape par étape
 
 ### A. Préparation du contrôleur de domaine (`DC01`)
-* Installation des rôles **AD DS** et **DNS**, promotion en contrôleur de domaine pour la forêt `lab.local`.
-* Structuration de l'annuaire avec création d'Unités d'Organisation (OU) dédiées : `Utilisateurs_Lab`, `Ordinateurs_Lab` et `Admins_Lab`.
-* Création de l'utilisateur de test **`j.dupont`** dans `Utilisateurs_Lab` (et groupe associé).
+- Installation des rôles **AD DS** et **DNS**, promotion en contrôleur de domaine pour la forêt `lab.local`.
+- Structuration de l'annuaire avec création d'Unités d'Organisation (OU) dédiées : `Utilisateurs_Lab`, `Ordinateurs_Lab` et `Admins_Lab`.
+- Création de l'utilisateur de test **`j.dupont`** dans `Utilisateurs_Lab` (et groupe associé).
 
 ### B. Configuration réseau et DNS persistante (`Ubuntu1`)
-* Configuration d'une adresse IP statique (`192.168.10.20/24`) et du serveur DNS (`192.168.10.10`, domaine de recherche `lab.local`) via `/etc/netplan/00-installer-config.yaml` (géré par `NetworkManager`).
-* Validation de la résolution DNS directe et des enregistrements SRV du contrôleur de domaine :
+- Configuration d'une adresse IP statique (`192.168.10.20/24`) et du serveur DNS (`192.168.10.10`, domaine de recherche `lab.local`) via `/etc/netplan/00-installer-config.yaml` (géré par `NetworkManager`).
+- Validation de la résolution DNS directe et des enregistrements SRV du contrôleur de domaine :
 
 ```bash
 dig lab.local +short
 dig @192.168.10.10 _ldap._tcp.dc._msdcs.lab.local SRV +short
+```
 ### C. Authentification Kerberos et jointure au domaine
 - Installation des paquets d'intégration Active Directory : `krb5-user`, `realmd`, `sssd`, `sssd-tools` et `adcli`.
 - Validation de l'obtention du ticket Kerberos TGT pour l'utilisateur `j.dupont@LAB.LOCAL` (`kinit` / `klist`).
@@ -36,6 +37,17 @@ dig @192.168.10.10 _ldap._tcp.dc._msdcs.lab.local SRV +short
 
 ```bash
 sudo realm join -v --user=Administrateur lab.local
+```
+
+![Objet ordinateur UBUNTU1 intégré dans l'OU Ordinateurs_Lab sur DC01](screenshots/ad-ubuntu1.png)
+*Figure 2 – Objet ordinateur `UBUNTU1` intégré dans l'OU `Ordinateurs_Lab` sur `DC01`*
+
+- Activation de la création automatique des répertoires personnels lors de la première connexion d'un utilisateur du domaine :
+
+```bash
+sudo pam-auth-update --enable mkhomedir
+```
+
 ## 4. Incidents rencontrés et résolutions (Troubleshooting)
 - **Échec de résolution des dépôts `apt` sur Ubuntu** : la VM était uniquement connectée au réseau interne isolé `lab-net`. *Résolution :* ajout temporaire d'une seconde carte réseau en mode **NAT** dans VirtualBox pour télécharger les paquets sans impacter la configuration IP statique de `enp0s3`.
 - **Erreur `kinit: Password incorrect`** : échec d'authentification Kerberos malgré un dialogue fonctionnel avec le KDC. *Résolution :* vérification de la synchronisation horaire (< 5 min) et contrôle des options de compte dans AD (réinitialisation du mot de passe et décochage de l'option de changement obligatoire à la première ouverture de session).
@@ -45,4 +57,5 @@ sudo realm join -v --user=Administrateur lab.local
 - **Systèmes & Annuaire** : Windows Server 2025, Active Directory (AD DS, OU, comptes), Linux Ubuntu (administration CLI, permissions `sudo`, PAM).
 - **Réseau & Protocoles** : Plan d'adressage IPv4, DNS (enregistrements SRV), Kerberos, LDAP, Netplan / NetworkManager.
 - **Outils & Méthodologie** : Oracle VirtualBox (réseau interne, NAT, snapshots), `realmd`, `sssd`, `adcli`, diagnostic via `journalctl` et `dig`.
+
 
